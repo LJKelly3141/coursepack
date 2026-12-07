@@ -229,7 +229,8 @@ any_source_ref <- function(m) {
 }
 
 needs_timezone <- function(m, ann) {
-  !is.null(ann) || any(vapply(c(m$assignments, m$quizzes), function(d) !is.null(d$due), TRUE))
+  !is.null(ann) || any(vapply(c(m$assignments, m$quizzes), function(d)
+    !is.null(d$due) || (is.list(d$peer_review) && !is.null(d$peer_review$assign)), TRUE))
 }
 
 # ---- zip -----------------------------------------------------------------

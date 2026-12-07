@@ -256,6 +256,62 @@ test_that("a description: assignment writes the R settings template with its gra
   expect_error(build_cartridge(p), "grading_type must be points, pass_fail, percent, or letter_grade")
 })
 
+test_that("peer_review: writes the elements a real export carries, in its order; absent, nothing changes", {
+  memo_settings <- function(stage) {
+    f <- list.files(stage, pattern = "position-memo-draft\\.html$", recursive = TRUE, full.names = TRUE)
+    paste(readLines(file.path(dirname(f), "assignment_settings.xml")), collapse = "\n")
+  }
+  b <- built()
+  s0 <- memo_settings(b$stage)
+  expect_match(s0, "  <turnitin_enabled>false</turnitin_enabled>\n  <peer_reviews>false</peer_reviews>\n  <automatic_peer_reviews>false</automatic_peer_reviews>\n", fixed = TRUE)
+  expect_no_match(s0, "peer_review_count|anonymous_peer_reviews|peer_reviews_due_at")
+
+  p <- b$p
+  edit_yaml(p, "modules.yml", 'due: "2026-09-17 09:30"',
+            'due: "2026-09-17 09:30"\n    peer_review:\n      count: 1\n      assign: 2026-12-11')
+  s1 <- memo_settings(build_cartridge(p)$stage)
+  # Dec 11 at due_time 23:59:59 Central (UTC-6) is 05:59:59 UTC on Dec 12.
+  expect_match(s1, "  <module_locked>false</module_locked>\n  <peer_reviews_due_at>2026-12-12T05:59:59</peer_reviews_due_at>\n  <assignment_group_identifierref>", fixed = TRUE)
+  expect_match(s1, paste0("  <turnitin_enabled>false</turnitin_enabled>\n",
+                          "  <peer_review_count>1</peer_review_count>\n",
+                          "  <peer_reviews>true</peer_reviews>\n",
+                          "  <automatic_peer_reviews>true</automatic_peer_reviews>\n",
+                          "  <anonymous_peer_reviews>false</anonymous_peer_reviews>\n",
+                          "  <grade_group_students_individually>"), fixed = TRUE)
+  # Removing the two peer review parts gives back the file written without the key.
+  strip <- function(s) sub("  <peer_reviews_due_at>[^\n]*\n", "",
+                           sub("  <peer_review_count>1</peer_review_count>\n  <peer_reviews>true</peer_reviews>\n  <automatic_peer_reviews>true</automatic_peer_reviews>\n  <anonymous_peer_reviews>false</anonymous_peer_reviews>\n",
+                               "  <peer_reviews>false</peer_reviews>\n  <automatic_peer_reviews>false</automatic_peer_reviews>\n", s, fixed = TRUE))
+  expect_identical(strip(s1), s0)
+
+  edit_yaml(p, "modules.yml", "assign: 2026-12-11", "assign: 2026-12-11 08:00\n      anonymous: true")
+  s2 <- memo_settings(build_cartridge(p)$stage)
+  expect_match(s2, "<peer_reviews_due_at>2026-12-11T14:00:00</peer_reviews_due_at>", fixed = TRUE)
+  expect_match(s2, "<anonymous_peer_reviews>true</anonymous_peer_reviews>", fixed = TRUE)
+
+  # No assign: falls back to the due date, so no date element is written.
+  edit_yaml(p, "modules.yml", "      assign: 2026-12-11 08:00\n", "")
+  s3 <- memo_settings(build_cartridge(p)$stage)
+  expect_no_match(s3, "peer_reviews_due_at")
+  expect_match(s3, "<peer_reviews>true</peer_reviews>", fixed = TRUE)
+
+  edit_yaml(p, "modules.yml", "count: 1", "count: 0")
+  expect_error(build_cartridge(p), "count: must be a whole number")
+  edit_yaml(p, "modules.yml", "count: 0", "count: 1\n      reviewers: 2")
+  expect_error(build_cartridge(p), "unknown key reviewers")
+})
+
+test_that("peer_review: with no date to assign on, or on a carried assignment, stops", {
+  skip_if_no("zip"); skip_if_no("pandoc")
+  p <- copy_course(); zip_fixture_qti(p)
+  edit_yaml(p, "modules.yml", '    due: "2026-09-17 09:30"\n', "    peer_review:\n      count: 1\n")
+  expect_error(build_cartridge(p), "needs assign:, or a due:")
+  p2 <- copy_course(); zip_fixture_qti(p2)
+  edit_yaml(p2, "modules.yml", "    title: Carried Assignment\n",
+            "    title: Carried Assignment\n    peer_review:\n      count: 1\n")
+  expect_error(build_cartridge(p2), "carries source_ref:")
+})
+
 test_that("a quiz with two body forms, or an assignment with none, is refused by read_manifest", {
   p <- copy_course()
   edit_yaml(p, "modules.yml", "    qti: build/qti/quiz-sample.zip", "    qti: build/qti/quiz-sample.zip\n    source_ref: g00000000000000000000000000000q01")

@@ -15,6 +15,14 @@
 #   quiz:       qti: (a built R/exams zip), bank: (drawn from questions/), or
 #               source_ref:
 #
+# A generated assignment may turn on Canvas peer review, assigned by Canvas:
+#   peer_review:
+#     count: 1              reviews per student
+#     assign: 2026-12-11    when Canvas assigns them; read like due:. Absent,
+#                           Canvas assigns them on the due date.
+#     anonymous: false      optional
+# A source_ref: assignment cannot take it; its settings are carried as exported.
+#
 # {site} and {textbook} in a URL are replaced with the urls: block in
 # course.yml, so no site address is written twice.
 

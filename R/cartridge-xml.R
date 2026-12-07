@@ -349,6 +349,12 @@ asg_pos <- ids$asg_pos
 d <- course$assignment_defaults
 for (k in names(asg)) {
   a <- asg[[k]]
+  # Carried bytes are not rewritten, so a peer_review: on one would be ignored
+  # and Canvas would show whatever the export had.
+  if (!is.null(a$source_ref) && !is.null(a$peer_review))
+    stop("assignment '", k, "' carries source_ref:, so its settings are copied from ",
+         "the export and peer_review: would be ignored. Give it a generated body ",
+         "form, or set peer review in Canvas.", call. = FALSE)
   if (!is.null(a$source_ref)) next                     # carried, not generated
   if (!is.null(a$todo) && isTRUE(a$published))
     stop("REFUSING TO BUILD: ", k, " carries a todo: but is published: true. ",
@@ -387,7 +393,8 @@ assignment_body(body_def, course, tb_docs), '\n</body>\n</html>'))
            points = pts,
            grading_type = grading_type_for(a, k),
            submission_types = csv_value(a$submission_types %||% d$submission_types),
-           position = asg_pos[[k]]))
+           position = asg_pos[[k]],
+           peer_review = peer_review_for(a, k, course$due_time, tz)))
 }
 
 }
